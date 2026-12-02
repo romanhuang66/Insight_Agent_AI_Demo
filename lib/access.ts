@@ -1,9 +1,14 @@
-import {cookies} from 'next/headers';
-import {createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
-const attempts=new Map<string,{count:number;until:number}>();
 const calls=new Map<string,{count:number;until:number}>();
-function sign(text:string){return createHmac('sha256',process.env.ANALYSIS_ACCESS_CODE||'disabled').update(text).digest('base64url')}
-export function accessConfigured(){return !!process.env.ANALYSIS_ACCESS_CODE&&!!process.env.DEEPSEEK_API_KEY}
-export async function accessSession(){if(!accessConfigured())return null;const token=(await cookies()).get('insight-access')?.value;if(!token)return null;const [body,sig]=token.split('.');const expected=sign(body||'');if(!sig||sig.length!==expected.length||!timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))return null;try{const data=JSON.parse(Buffer.from(body,'base64url').toString());return data.exp>Date.now()&&typeof data.id==='string'?data:null}catch{return null}}
-export async function unlock(code:unknown,ip:string){if(!accessConfigured())throw new Error('尚未配置演示分析服务。');const now=Date.now(),a=attempts.get(ip);if(a&&a.until>now&&a.count>=6)throw new Error('尝试过多，请15分钟后重试。');if(typeof code!=='string'||code.length>100||sign(code)!==sign(process.env.ANALYSIS_ACCESS_CODE!)){attempts.set(ip,{count:(a&&a.until>now?a.count:0)+1,until:now+900000});throw new Error('分析访问码不正确。')}attempts.delete(ip);const body=Buffer.from(JSON.stringify({id:randomUUID(),exp:now+2*3600000})).toString('base64url');(await cookies()).set('insight-access',body+'.'+sign(body),{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/',maxAge:7200})}
-export async function previewAuthorized(){const session=await accessSession();if(!session)return false;const now=Date.now(),a=calls.get(session.id);if(a&&a.until>now&&a.count>=60)throw new Error('本次会话分析请求已达上限，请稍后重试。');calls.set(session.id,{count:(a&&a.until>now?a.count:0)+1,until:now+3600000});return true}
+export function accessConfigured(){return !!process.env.DEEPSEEK_API_KEY}
+export async function previewAuthorized(request:Request){
+ if(!accessConfigured())throw new Error('尚未配置真实模型密钥。');
+ const origin=request.headers.get('origin');
+ if(origin){const source=new URL(origin);const host=request.headers.get('host')||new URL(request.url).host;if(source.host!==host)throw new Error('请求来源无效。');}
+ const ip=(request.headers.get('x-vercel-forwarded-for')||request.headers.get('x-real-ip')||request.headers.get('x-forwarded-for')||'local').split(',')[0].trim();
+ const now=Date.now();
+ for(const [key,value] of calls)if(value.until<=now)calls.delete(key);
+ const a=calls.get(ip);
+ if(a&&a.count>=60)throw new Error('本小时分析请求已达上限，请稍后重试。');
+ calls.set(ip,{count:(a?.count||0)+1,until:a?.until||now+3600000});
+ return true;
+}
