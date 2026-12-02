@@ -1,0 +1,5 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm');
+const code=ts.transpileModule(fs.readFileSync('lib/types.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const core={};vm.runInNewContext(code,{exports:core});
+const row=(id,sentiment,severity,tags)=>({id,text:'feedback',channel:'test',date:'2026-12-02',result:{sentiment,severity,tags}});
+assert.deepEqual(JSON.parse(JSON.stringify(core.stats([]))),{total:0,done:0,positive:0,neutral:0,negative:0});
+const data=[row('1','负向',3,['价格与优惠','价格与优惠']),row('2','正向',1,['交互体验']),{id:'pending'}];const s=core.stats(data);assert.equal(s.total,3);assert.equal(s.done,2);assert.equal(s.negative,1);const g=core.groups(data);assert.equal(g.find(x=>x.tag==='价格与优惠').items.length,1);assert.equal(g[0].score,11);assert.equal(g[0].priority,'中');assert.equal(core.groups([row('p','正向',1,['交互体验'])])[0].priority,'低');console.log('PASS: stats denominators, pending rows, duplicate tags, priority rules');
