@@ -7,7 +7,7 @@ import {demoBatch,suggestions} from '@/lib/demo';
 import {Batch,Feedback,Result,Sentiment,TAGS,groups,signature,stats} from '@/lib/types';
 import {cloudConfigured,supabase} from '@/lib/supabase';
 import {columnNames,prepareImport,exportMatrix} from '@/lib/import-data';
-const nav=[{id:'data',label:'分析工作台',icon:LayoutDashboard},{id:'issues',label:'问题洞察',icon:MessageSquare},{id:'overview',label:'分析概览',icon:BarChart3},{id:'report',label:'AI分析报告',icon:FileText}];
+const nav=[{id:'data',label:'分析工作台',icon:LayoutDashboard},{id:'overview',label:'分析概览',icon:BarChart3},{id:'issues',label:'问题洞察',icon:MessageSquare},{id:'report',label:'AI分析报告',icon:FileText}];
 const colors=['#3b9d84','#b0b8c6','#ed8d76'];
 function download(name:string,text:string,type='text/plain;charset=utf-8'){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function Tag({children,tone='neutral'}:{children:React.ReactNode;tone?:string}){return <span className={'tag '+tone}>{children}</span>}
